@@ -1,0 +1,91 @@
+/* ── Exercise 2: CSS Modules with Dynamic Class Switching ───────────
+   Three classes:
+     .base  → shared styles always applied
+     .light → layered on top when theme is light
+     .dark  → layered on top when theme is dark
+
+   In ThemeButton.jsx we combine them: className={`${styles.base} ${styles.light}`}
+── */
+
+/* ── Shared base styles ── */
+.base {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.65rem 1.4rem;
+  border: none;
+  border-radius: 50px;
+  font-family: 'Poppins', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.92rem;
+  cursor: pointer;
+  transition: background 0.3s, color 0.3s, box-shadow 0.3s, transform 0.15s;
+  letter-spacing: 0.02em;
+}
+
+.base:hover {
+  transform: translateY(-2px);
+}
+
+.base:active {
+  transform: translateY(0);
+}
+
+/* ── Light mode class ── */
+.light {
+  background: #ffffff;
+  color: #1c1c1c;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  border: 2px solid #e5e5e5;
+}
+
+.light:hover {
+  background: #fffbe6;
+  border-color: #F8C902;
+  box-shadow: 0 6px 20px rgba(248, 201, 2, 0.3);
+}
+
+/* ── Dark mode class ── */
+.dark {
+  background: #1c1c1c;
+  color: #F8C902;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  border: 2px solid #333333;
+}
+
+.dark:hover {
+  background: #2a2a2a;
+  border-color: #F8C902;
+  box-shadow: 0 6px 20px rgba(248, 201, 2, 0.25);
+}
+
+/* ── The preview panel that changes with theme ── */
+.previewPanel {
+  margin-top: 1rem;
+  padding: 1.2rem 1.4rem;
+  border-radius: 14px;
+  transition: background 0.35s, color 0.35s, border-color 0.35s;
+}
+
+.previewLight {
+  background: #fffbe6;
+  color: #1c1c1c;
+  border: 2px solid #F8C902;
+}
+
+.previewDark {
+  background: #111111;
+  color: #f0f0f0;
+  border: 2px solid #333333;
+}
+
+.previewTitle {
+  font-weight: 800;
+  font-size: 0.95rem;
+  margin-bottom: 0.3rem;
+}
+
+.previewText {
+  font-size: 0.82rem;
+  opacity: 0.7;
+}
