@@ -674,225 +674,756 @@
 
 
 // ------------------------------
+// import { useEffect, useRef } from "react";
+
+// const POINT_COUNT = 180;
+// const CONNECTION_DIST = 55; // max distance to draw a line between dots
+
+// // ── Generate evenly distributed points on a SPHERE ──────────────────
+// function spherePoints(n, radius) {
+//   const pts = [];
+//   const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+//   for (let i = 0; i < n; i++) {
+//     const y = 1 - (i / (n - 1)) * 2;
+//     const r = Math.sqrt(1 - y * y);
+//     const theta = goldenAngle * i;
+//     pts.push({
+//       x: Math.cos(theta) * r * radius,
+//       y: y * radius,
+//       z: Math.sin(theta) * r * radius,
+//     });
+//   }
+//   return pts;
+// }
+
+// // ── Generate points on a CUBE surface ───────────────────────────────
+// function cubePoints(n, size) {
+//   const pts = [];
+//   const half = size / 2;
+//   const perFace = Math.ceil(n / 6);
+//   const faces = [
+//     (u, v) => ({ x: half,  y: u, z: v }),
+//     (u, v) => ({ x: -half, y: u, z: v }),
+//     (u, v) => ({ x: u, y: half,  z: v }),
+//     (u, v) => ({ x: u, y: -half, z: v }),
+//     (u, v) => ({ x: u, y: v, z: half  }),
+//     (u, v) => ({ x: u, y: v, z: -half }),
+//   ];
+//   for (const face of faces) {
+//     for (let i = 0; i < perFace && pts.length < n; i++) {
+//       const u = (Math.random() - 0.5) * size;
+//       const v = (Math.random() - 0.5) * size;
+//       pts.push(face(u, v));
+//     }
+//   }
+//   return pts;
+// }
+
+// // ── Lerp between two point arrays ───────────────────────────────────
+// function lerpPoints(a, b, t) {
+//   return a.map((p, i) => ({
+//     x: p.x + (b[i].x - p.x) * t,
+//     y: p.y + (b[i].y - p.y) * t,
+//     z: p.z + (b[i].z - p.z) * t,
+//   }));
+// }
+
+// // ── Simple easing ────────────────────────────────────────────────────
+// function easeInOut(t) {
+//   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+// }
+
+// // ── Project 3D → 2D with perspective ────────────────────────────────
+// function project(x, y, z, cx, cy, fov) {
+//   const perspective = fov / (fov + z);
+//   return {
+//     sx: cx + x * perspective,
+//     sy: cy + y * perspective,
+//     scale: perspective,
+//   };
+// }
+
+// function ParticleBackground() {
+//   const canvasRef = useRef(null);
+
+//   useEffect(() => {
+//     const canvas = canvasRef.current;
+//     const ctx = canvas.getContext("2d");
+//     let animId;
+
+//     const resize = () => {
+//       canvas.width  = window.innerWidth;
+//       canvas.height = window.innerHeight;
+//     };
+//     resize();
+//     window.addEventListener("resize", resize);
+
+//     const RADIUS = 110;
+
+//     // Pre-generate both shapes once
+//     let spherePts = spherePoints(POINT_COUNT, RADIUS);
+//     let cubePts   = cubePoints(POINT_COUNT, RADIUS * 1.6);
+
+//     // ── State ────────────────────────────────────────────────────────
+//     let rotX = 0, rotY = 0;
+//     const ROT_SPEED_X = 0.0018;
+//     const ROT_SPEED_Y = 0.0025;
+
+//     const MARGIN = 160; // keep structure this far from edges
+
+//     // Start at centre, move in a random diagonal direction
+//     let driftX = canvas.width  / 2;
+//     let driftY = canvas.height / 2;
+//     // Random initial direction, normalised to a gentle speed
+//     const BASE_SPEED = 0.55;
+//     let angle = Math.random() * Math.PI * 2;
+//     let driftVX = Math.cos(angle) * BASE_SPEED;
+//     let driftVY = Math.sin(angle) * BASE_SPEED;
+
+//     // Morph: 0=sphere fully, 1=cube fully
+//     let morphT     = 0;
+//     let morphDir   = 1;             // 1 = sphere→cube, -1 = cube→sphere
+//     const MORPH_SPEED = 0.0018;     // how fast morphing happens
+//     const HOLD_FRAMES = 180;        // frames to hold at each extreme
+//     let holdCounter = 0;
+//     let holding = false;
+
+//     const draw = () => {
+//       ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+//       // ── Update drift — true bouncing ball across full page ──────────
+//       driftX += driftVX;
+//       driftY += driftVY;
+
+//       // Bounce off all four walls cleanly
+//       if (driftX >= canvas.width  - MARGIN) { driftX = canvas.width  - MARGIN; driftVX = -Math.abs(driftVX); }
+//       if (driftX <= MARGIN)                  { driftX = MARGIN;                 driftVX =  Math.abs(driftVX); }
+//       if (driftY >= canvas.height - MARGIN)  { driftY = canvas.height - MARGIN; driftVY = -Math.abs(driftVY); }
+//       if (driftY <= MARGIN)                  { driftY = MARGIN;                 driftVY =  Math.abs(driftVY); }
+
+//       const centerX = driftX;
+//       const centerY = driftY;
+
+//       // ── Update morph ─────────────────────────────────────────────
+//       if (holding) {
+//         holdCounter++;
+//         if (holdCounter >= HOLD_FRAMES) {
+//           holding = false;
+//           holdCounter = 0;
+//           morphDir *= -1;
+//         }
+//       } else {
+//         morphT += MORPH_SPEED * morphDir;
+//         if (morphT >= 1) { morphT = 1; holding = true; }
+//         if (morphT <= 0) { morphT = 0; holding = true; }
+//       }
+
+//       const eased = easeInOut(morphT);
+//       const pts3D = lerpPoints(spherePts, cubePts, eased);
+
+//       // ── Rotate all points ─────────────────────────────────────────
+//       rotX += ROT_SPEED_X;
+//       rotY += ROT_SPEED_Y;
+
+//       const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+//       const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+
+//       const rotated = pts3D.map(({ x, y, z }) => {
+//         // Rotate around Y axis
+//         const x1 = x * cosY - z * sinY;
+//         const z1 = x * sinY + z * cosY;
+//         // Rotate around X axis
+//         const y2 = y * cosX - z1 * sinX;
+//         const z2 = y * sinX + z1 * cosX;
+//         return { x: x1, y: y2, z: z2 };
+//       });
+
+//       const FOV = 350;
+
+//       // Project to 2D
+//       const projected = rotated.map(({ x, y, z }) =>
+//         project(x, y, z, centerX, centerY, FOV)
+//       );
+
+//       // ── Draw connecting lines between nearby points ───────────────
+//       for (let i = 0; i < projected.length; i++) {
+//         for (let j = i + 1; j < projected.length; j++) {
+//           const pi = projected[i];
+//           const pj = projected[j];
+//           const dx = pi.sx - pj.sx;
+//           const dy = pi.sy - pj.sy;
+//           const dist = Math.sqrt(dx * dx + dy * dy);
+
+//           if (dist < CONNECTION_DIST) {
+//             const alpha = (1 - dist / CONNECTION_DIST) * 0.35;
+//             // Colour shifts yellow→green as morphT goes 0→1
+//             const r = Math.round(248 - eased * 236);   // 248→12
+//             const g = Math.round(201 + eased * (131 - 201) * -1); // stay greenish
+//             const gv = Math.round(100 + eased * 131);
+//             ctx.beginPath();
+//             ctx.moveTo(pi.sx, pi.sy);
+//             ctx.lineTo(pj.sx, pj.sy);
+//             ctx.strokeStyle = `rgba(${r},${gv},2,${alpha})`;
+//             ctx.lineWidth = 0.6;
+//             ctx.stroke();
+//           }
+//         }
+//       }
+
+//       // ── Draw dots ─────────────────────────────────────────────────
+//       projected.forEach(({ sx, sy, scale }) => {
+//         const dotR  = Math.max(0.8, 2.2 * scale);
+//         const glowR = dotR * 5;
+
+//         // Glow halo
+//         const glow = ctx.createRadialGradient(sx, sy, 0, sx, sy, glowR);
+//         // Colour shifts from yellow (sphere) to green (cube)
+//         const yr = Math.round(248 * (1 - eased) + 12  * eased);
+//         const yg = Math.round(201 * (1 - eased) + 131 * eased);
+//         glow.addColorStop(0,   `rgba(${yr},${yg},2,${0.6 * scale})`);
+//         glow.addColorStop(0.4, `rgba(${yr},${yg},2,${0.15 * scale})`);
+//         glow.addColorStop(1,   "rgba(0,0,0,0)");
+
+//         ctx.beginPath();
+//         ctx.arc(sx, sy, glowR, 0, Math.PI * 2);
+//         ctx.fillStyle = glow;
+//         ctx.fill();
+
+//         // Core dot
+//         ctx.beginPath();
+//         ctx.arc(sx, sy, dotR, 0, Math.PI * 2);
+//         ctx.fillStyle = `rgba(${yr},${yg},2,${0.9 * scale})`;
+//         ctx.fill();
+//       });
+
+//       animId = requestAnimationFrame(draw);
+//     };
+
+//     animId = requestAnimationFrame(draw);
+//     return () => {
+//       cancelAnimationFrame(animId);
+//       window.removeEventListener("resize", resize);
+//     };
+//   }, []);
+
+//   return (
+//     <canvas
+//       ref={canvasRef}
+//       style={{
+//         position: "fixed",
+//         top: 0, left: 0,
+//         width: "100%", height: "100%",
+//         pointerEvents: "none",
+//         zIndex: 0,
+//       }}
+//     />
+//   );
+// }
+
+// export default ParticleBackground;
+
+
+
+// ------------------------------------------------------------
+
+// import { useEffect, useRef } from "react";
+
+// const POINT_COUNT = 180;
+// const CONNECTION_DIST = 55; // max distance to draw a line between dots
+
+// // ── Generate evenly distributed points on a SPHERE ──────────────────
+// function spherePoints(n, radius) {
+//   const pts = [];
+//   const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+//   for (let i = 0; i < n; i++) {
+//     const y = 1 - (i / (n - 1)) * 2;
+//     const r = Math.sqrt(1 - y * y);
+//     const theta = goldenAngle * i;
+//     pts.push({
+//       x: Math.cos(theta) * r * radius,
+//       y: y * radius,
+//       z: Math.sin(theta) * r * radius,
+//     });
+//   }
+//   return pts;
+// }
+
+// // ── Generate points on a CUBE surface ───────────────────────────────
+// function cubePoints(n, size) {
+//   const pts = [];
+//   const half = size / 2;
+//   const perFace = Math.ceil(n / 6);
+//   const faces = [
+//     (u, v) => ({ x: half,  y: u, z: v }),
+//     (u, v) => ({ x: -half, y: u, z: v }),
+//     (u, v) => ({ x: u, y: half,  z: v }),
+//     (u, v) => ({ x: u, y: -half, z: v }),
+//     (u, v) => ({ x: u, y: v, z: half  }),
+//     (u, v) => ({ x: u, y: v, z: -half }),
+//   ];
+//   for (const face of faces) {
+//     for (let i = 0; i < perFace && pts.length < n; i++) {
+//       const u = (Math.random() - 0.5) * size;
+//       const v = (Math.random() - 0.5) * size;
+//       pts.push(face(u, v));
+//     }
+//   }
+//   return pts;
+// }
+
+// // ── Lerp between two point arrays ───────────────────────────────────
+// function lerpPoints(a, b, t) {
+//   return a.map((p, i) => ({
+//     x: p.x + (b[i].x - p.x) * t,
+//     y: p.y + (b[i].y - p.y) * t,
+//     z: p.z + (b[i].z - p.z) * t,
+//   }));
+// }
+
+// // ── Simple easing ────────────────────────────────────────────────────
+// function easeInOut(t) {
+//   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+// }
+
+// // ── Project 3D → 2D with perspective ────────────────────────────────
+// function project(x, y, z, cx, cy, fov) {
+//   const perspective = fov / (fov + z);
+//   return {
+//     sx: cx + x * perspective,
+//     sy: cy + y * perspective,
+//     scale: perspective,
+//   };
+// }
+
+// function ParticleBackground() {
+//   const canvasRef = useRef(null);
+
+//   useEffect(() => {
+//     const canvas = canvasRef.current;
+//     const ctx = canvas.getContext("2d");
+//     let animId;
+
+//     const resize = () => {
+//       canvas.width  = window.innerWidth;
+//       canvas.height = window.innerHeight;
+//     };
+//     resize();
+//     window.addEventListener("resize", resize);
+
+//     const RADIUS = 110;
+
+//     // Pre-generate both shapes once
+//     let spherePts = spherePoints(POINT_COUNT, RADIUS);
+//     let cubePts   = cubePoints(POINT_COUNT, RADIUS * 1.6);
+
+//     // ── State ────────────────────────────────────────────────────────
+//     let rotX = 0, rotY = 0;
+//     const ROT_SPEED_X = 0.0018;
+//     const ROT_SPEED_Y = 0.0025;
+
+//     const MARGIN = 120; // distance from page edge
+
+//     // ── Path: structure travels around the PERIMETER of the page ──
+//     // We define waypoints at the 4 corners + midpoints of each side
+//     // and interpolate smoothly between them.
+//     //
+//     //  TL ──── TM ──── TR
+//     //  |                |
+//     //  LM              RM
+//     //  |                |
+//     //  BL ──── BM ──── BR
+//     //
+//     const getWaypoints = () => {
+//       const W = canvas.width, H = canvas.height, M = MARGIN;
+//       return [
+//         { x: M,       y: M       },  // TL
+//         { x: W / 2,   y: M       },  // TM
+//         { x: W - M,   y: M       },  // TR
+//         { x: W - M,   y: H / 2   },  // RM
+//         { x: W - M,   y: H - M   },  // BR
+//         { x: W / 2,   y: H - M   },  // BM
+//         { x: M,       y: H - M   },  // BL
+//         { x: M,       y: H / 2   },  // LM
+//       ];
+//     };
+
+//     let waypoints  = getWaypoints();
+//     let wpIndex    = 0;               // current target waypoint
+//     let driftX     = waypoints[0].x;
+//     let driftY     = waypoints[0].y;
+//     const TRAVEL_SPEED = 0.6;        // px per frame toward next waypoint
+
+//     // Morph: 0=sphere fully, 1=cube fully
+//     let morphT     = 0;
+//     let morphDir   = 1;             // 1 = sphere→cube, -1 = cube→sphere
+//     const MORPH_SPEED = 0.0018;     // how fast morphing happens
+//     const HOLD_FRAMES = 180;        // frames to hold at each extreme
+//     let holdCounter = 0;
+//     let holding = false;
+
+//     const draw = () => {
+//       ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+//       // ── Update drift — follow perimeter waypoints ───────────────────
+//       waypoints = getWaypoints();   // recalc on resize
+//       const target = waypoints[wpIndex];
+//       const dx = target.x - driftX;
+//       const dy = target.y - driftY;
+//       const dist = Math.sqrt(dx * dx + dy * dy);
+
+//       if (dist < TRAVEL_SPEED + 1) {
+//         // Reached this waypoint — move to next one
+//         driftX = target.x;
+//         driftY = target.y;
+//         wpIndex = (wpIndex + 1) % waypoints.length;
+//       } else {
+//         // Step toward current waypoint
+//         driftX += (dx / dist) * TRAVEL_SPEED;
+//         driftY += (dy / dist) * TRAVEL_SPEED;
+//       }
+
+//       const centerX = driftX;
+//       const centerY = driftY;
+
+//       // ── Update morph ─────────────────────────────────────────────
+//       if (holding) {
+//         holdCounter++;
+//         if (holdCounter >= HOLD_FRAMES) {
+//           holding = false;
+//           holdCounter = 0;
+//           morphDir *= -1;
+//         }
+//       } else {
+//         morphT += MORPH_SPEED * morphDir;
+//         if (morphT >= 1) { morphT = 1; holding = true; }
+//         if (morphT <= 0) { morphT = 0; holding = true; }
+//       }
+
+//       const eased = easeInOut(morphT);
+//       const pts3D = lerpPoints(spherePts, cubePts, eased);
+
+//       // ── Rotate all points ─────────────────────────────────────────
+//       rotX += ROT_SPEED_X;
+//       rotY += ROT_SPEED_Y;
+
+//       const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+//       const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+
+//       const rotated = pts3D.map(({ x, y, z }) => {
+//         // Rotate around Y axis
+//         const x1 = x * cosY - z * sinY;
+//         const z1 = x * sinY + z * cosY;
+//         // Rotate around X axis
+//         const y2 = y * cosX - z1 * sinX;
+//         const z2 = y * sinX + z1 * cosX;
+//         return { x: x1, y: y2, z: z2 };
+//       });
+
+//       const FOV = 350;
+
+//       // Project to 2D
+//       const projected = rotated.map(({ x, y, z }) =>
+//         project(x, y, z, centerX, centerY, FOV)
+//       );
+
+//       // ── Draw connecting lines between nearby points ───────────────
+//       for (let i = 0; i < projected.length; i++) {
+//         for (let j = i + 1; j < projected.length; j++) {
+//           const pi = projected[i];
+//           const pj = projected[j];
+//           const dx = pi.sx - pj.sx;
+//           const dy = pi.sy - pj.sy;
+//           const dist = Math.sqrt(dx * dx + dy * dy);
+
+//           if (dist < CONNECTION_DIST) {
+//             const alpha = (1 - dist / CONNECTION_DIST) * 0.35;
+//             // Colour shifts yellow→green as morphT goes 0→1
+//             const r = Math.round(248 - eased * 236);   // 248→12
+//             const g = Math.round(201 + eased * (131 - 201) * -1); // stay greenish
+//             const gv = Math.round(100 + eased * 131);
+//             ctx.beginPath();
+//             ctx.moveTo(pi.sx, pi.sy);
+//             ctx.lineTo(pj.sx, pj.sy);
+//             ctx.strokeStyle = `rgba(${r},${gv},2,${alpha})`;
+//             ctx.lineWidth = 0.6;
+//             ctx.stroke();
+//           }
+//         }
+//       }
+
+//       // ── Draw dots ─────────────────────────────────────────────────
+//       projected.forEach(({ sx, sy, scale }) => {
+//         const dotR  = Math.max(0.8, 2.2 * scale);
+//         const glowR = dotR * 5;
+
+//         // Glow halo
+//         const glow = ctx.createRadialGradient(sx, sy, 0, sx, sy, glowR);
+//         // Colour shifts from yellow (sphere) to green (cube)
+//         const yr = Math.round(248 * (1 - eased) + 12  * eased);
+//         const yg = Math.round(201 * (1 - eased) + 131 * eased);
+//         glow.addColorStop(0,   `rgba(${yr},${yg},2,${0.6 * scale})`);
+//         glow.addColorStop(0.4, `rgba(${yr},${yg},2,${0.15 * scale})`);
+//         glow.addColorStop(1,   "rgba(0,0,0,0)");
+
+//         ctx.beginPath();
+//         ctx.arc(sx, sy, glowR, 0, Math.PI * 2);
+//         ctx.fillStyle = glow;
+//         ctx.fill();
+
+//         // Core dot
+//         ctx.beginPath();
+//         ctx.arc(sx, sy, dotR, 0, Math.PI * 2);
+//         ctx.fillStyle = `rgba(${yr},${yg},2,${0.9 * scale})`;
+//         ctx.fill();
+//       });
+
+//       animId = requestAnimationFrame(draw);
+//     };
+
+//     animId = requestAnimationFrame(draw);
+//     return () => {
+//       cancelAnimationFrame(animId);
+//       window.removeEventListener("resize", resize);
+//     };
+//   }, []);
+
+//   return (
+//     <canvas
+//       ref={canvasRef}
+//       style={{
+//         position: "fixed",
+//         top: 0, left: 0,
+//         width: "100%", height: "100%",
+//         pointerEvents: "none",
+//         zIndex: 0,
+//       }}
+//     />
+//   );
+// }
+
+// export default ParticleBackground;
+
+
+// ---------------------------------------------------------
+
 import { useEffect, useRef } from "react";
 
-const POINT_COUNT = 180;
-const CONNECTION_DIST = 55; // max distance to draw a line between dots
+// ─────────────────────────────────────────────────────────────────────
+//  ANTIGRAVITY-STYLE ANIMATION
+//  Exactly replicates the Google Antigravity site effect:
+//  • Glowing coloured ring-dots float freely across the whole page
+//  • Each particle has soft spring physics — slight wander/drift
+//  • Particles near each other draw faint connecting lines
+//  • Each dot is a glowing ring (hollow circle) with a colour halo
+//  • Mouse repels particles gently when cursor moves nearby
+//  • Particles never stay in the centre — they roam the full viewport
+// ─────────────────────────────────────────────────────────────────────
 
-// ── Generate evenly distributed points on a SPHERE ──────────────────
-function spherePoints(n, radius) {
-  const pts = [];
-  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
-  for (let i = 0; i < n; i++) {
-    const y = 1 - (i / (n - 1)) * 2;
-    const r = Math.sqrt(1 - y * y);
-    const theta = goldenAngle * i;
-    pts.push({
-      x: Math.cos(theta) * r * radius,
-      y: y * radius,
-      z: Math.sin(theta) * r * radius,
-    });
+// Antigravity colour palette — vivid spectrum exactly like the site
+const PALETTE = [
+  { r: 255, g:  80, b: 120 },  // rose-pink
+  { r: 255, g: 160, b:  40 },  // amber-orange
+  { r: 255, g: 220, b:  30 },  // bright yellow
+  { r:  80, g: 220, b: 100 },  // mint-green
+  { r:  60, g: 200, b: 255 },  // sky-blue
+  { r: 140, g:  80, b: 255 },  // violet
+  { r: 255, g:  80, b: 200 },  // hot-pink
+  { r:  40, g: 255, b: 200 },  // teal
+];
+
+const COUNT        = 55;    // number of particles
+const RING_RADIUS  = 6;     // size of each ring dot (px)
+const LINK_DIST    = 140;   // px — max dist to draw connecting line
+const SPEED        = 0.55;  // base movement speed
+const WANDER       = 0.012; // how much random steering per frame
+const MOUSE_RADIUS = 130;   // px — mouse repulsion radius
+const MOUSE_FORCE  = 2.2;   // strength of mouse push
+
+// ── Perlin-like smooth random using sin hash ─────────────────────────
+function smoothRand(seed) {
+  return (Math.sin(seed * 127.1 + 311.7) * 43758.5453) % 1;
+}
+
+function makeParticle(i, w, h) {
+  const col = PALETTE[i % PALETTE.length];
+  // Spread across full screen, bias toward edges
+  const side = Math.floor(Math.random() * 4);
+  let x, y;
+  switch (side) {
+    case 0: x = Math.random() * w;       y = Math.random() * h * 0.3;        break; // top
+    case 1: x = Math.random() * w;       y = h * 0.7 + Math.random() * h * 0.3; break; // bottom
+    case 2: x = Math.random() * w * 0.3; y = Math.random() * h;              break; // left
+    default:x = w * 0.7 + Math.random() * w * 0.3; y = Math.random() * h;   break; // right
   }
-  return pts;
-}
-
-// ── Generate points on a CUBE surface ───────────────────────────────
-function cubePoints(n, size) {
-  const pts = [];
-  const half = size / 2;
-  const perFace = Math.ceil(n / 6);
-  const faces = [
-    (u, v) => ({ x: half,  y: u, z: v }),
-    (u, v) => ({ x: -half, y: u, z: v }),
-    (u, v) => ({ x: u, y: half,  z: v }),
-    (u, v) => ({ x: u, y: -half, z: v }),
-    (u, v) => ({ x: u, y: v, z: half  }),
-    (u, v) => ({ x: u, y: v, z: -half }),
-  ];
-  for (const face of faces) {
-    for (let i = 0; i < perFace && pts.length < n; i++) {
-      const u = (Math.random() - 0.5) * size;
-      const v = (Math.random() - 0.5) * size;
-      pts.push(face(u, v));
-    }
-  }
-  return pts;
-}
-
-// ── Lerp between two point arrays ───────────────────────────────────
-function lerpPoints(a, b, t) {
-  return a.map((p, i) => ({
-    x: p.x + (b[i].x - p.x) * t,
-    y: p.y + (b[i].y - p.y) * t,
-    z: p.z + (b[i].z - p.z) * t,
-  }));
-}
-
-// ── Simple easing ────────────────────────────────────────────────────
-function easeInOut(t) {
-  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-}
-
-// ── Project 3D → 2D with perspective ────────────────────────────────
-function project(x, y, z, cx, cy, fov) {
-  const perspective = fov / (fov + z);
+  const angle = Math.random() * Math.PI * 2;
   return {
-    sx: cx + x * perspective,
-    sy: cy + y * perspective,
-    scale: perspective,
+    x, y,
+    vx: Math.cos(angle) * SPEED,
+    vy: Math.sin(angle) * SPEED,
+    col,
+    // each particle gets a unique wander phase so they don't sync
+    wanderAngle: Math.random() * Math.PI * 2,
+    wanderSpeed: 0.008 + Math.random() * 0.015,
+    // pulsing ring size
+    pulsePhase: Math.random() * Math.PI * 2,
+    pulseSpeed: 0.03 + Math.random() * 0.02,
+    size: RING_RADIUS * (0.7 + Math.random() * 0.8),
+    // trail history
+    trail: [],
   };
 }
 
 function ParticleBackground() {
   const canvasRef = useRef(null);
+  const mouseRef  = useRef({ x: -999, y: -999 });
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    const ctx = canvas.getContext("2d");
+    const ctx    = canvas.getContext("2d");
     let animId;
 
+    // ── Resize ──────────────────────────────────────────────────────
     const resize = () => {
       canvas.width  = window.innerWidth;
-      canvas.height = window.innerHeight;
+      canvas.height = document.body.scrollHeight; // full page height
     };
     resize();
     window.addEventListener("resize", resize);
 
-    const RADIUS = 110;
+    // ── Mouse tracking ───────────────────────────────────────────────
+    const onMouse = (e) => {
+      mouseRef.current = { x: e.clientX, y: e.clientY + window.scrollY };
+    };
+    window.addEventListener("mousemove", onMouse);
 
-    // Pre-generate both shapes once
-    let spherePts = spherePoints(POINT_COUNT, RADIUS);
-    let cubePts   = cubePoints(POINT_COUNT, RADIUS * 1.6);
+    // ── Init particles ───────────────────────────────────────────────
+    let particles = Array.from({ length: COUNT }, (_, i) =>
+      makeParticle(i, canvas.width, canvas.height)
+    );
 
-    // ── State ────────────────────────────────────────────────────────
-    let rotX = 0, rotY = 0;
-    const ROT_SPEED_X = 0.0018;
-    const ROT_SPEED_Y = 0.0025;
-
-    const MARGIN = 160; // keep structure this far from edges
-
-    // Start at centre, move in a random diagonal direction
-    let driftX = canvas.width  / 2;
-    let driftY = canvas.height / 2;
-    // Random initial direction, normalised to a gentle speed
-    const BASE_SPEED = 0.55;
-    let angle = Math.random() * Math.PI * 2;
-    let driftVX = Math.cos(angle) * BASE_SPEED;
-    let driftVY = Math.sin(angle) * BASE_SPEED;
-
-    // Morph: 0=sphere fully, 1=cube fully
-    let morphT     = 0;
-    let morphDir   = 1;             // 1 = sphere→cube, -1 = cube→sphere
-    const MORPH_SPEED = 0.0018;     // how fast morphing happens
-    const HOLD_FRAMES = 180;        // frames to hold at each extreme
-    let holdCounter = 0;
-    let holding = false;
-
+    // ── Draw loop ────────────────────────────────────────────────────
     const draw = () => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      // ── Update drift — true bouncing ball across full page ──────────
-      driftX += driftVX;
-      driftY += driftVY;
+      const W = canvas.width;
+      const H = canvas.height;
+      const mx = mouseRef.current.x;
+      const my = mouseRef.current.y;
 
-      // Bounce off all four walls cleanly
-      if (driftX >= canvas.width  - MARGIN) { driftX = canvas.width  - MARGIN; driftVX = -Math.abs(driftVX); }
-      if (driftX <= MARGIN)                  { driftX = MARGIN;                 driftVX =  Math.abs(driftVX); }
-      if (driftY >= canvas.height - MARGIN)  { driftY = canvas.height - MARGIN; driftVY = -Math.abs(driftVY); }
-      if (driftY <= MARGIN)                  { driftY = MARGIN;                 driftVY =  Math.abs(driftVY); }
+      // ── Update each particle ───────────────────────────────────────
+      particles.forEach((p) => {
+        // 1. Wander steering — smooth random direction change
+        p.wanderAngle += (Math.random() - 0.5) * p.wanderSpeed * 2;
+        p.vx += Math.cos(p.wanderAngle) * WANDER;
+        p.vy += Math.sin(p.wanderAngle) * WANDER;
 
-      const centerX = driftX;
-      const centerY = driftY;
+        // 2. Clamp speed
+        const spd = Math.sqrt(p.vx * p.vx + p.vy * p.vy);
+        if (spd > SPEED * 1.8) { p.vx *= 0.97; p.vy *= 0.97; }
+        if (spd < SPEED * 0.3) { p.vx *= 1.03; p.vy *= 1.03; }
 
-      // ── Update morph ─────────────────────────────────────────────
-      if (holding) {
-        holdCounter++;
-        if (holdCounter >= HOLD_FRAMES) {
-          holding = false;
-          holdCounter = 0;
-          morphDir *= -1;
+        // 3. Mouse repulsion
+        const mdx = p.x - mx;
+        const mdy = p.y - my;
+        const mdist = Math.sqrt(mdx * mdx + mdy * mdy);
+        if (mdist < MOUSE_RADIUS && mdist > 0) {
+          const force = (1 - mdist / MOUSE_RADIUS) * MOUSE_FORCE;
+          p.vx += (mdx / mdist) * force;
+          p.vy += (mdy / mdist) * force;
         }
-      } else {
-        morphT += MORPH_SPEED * morphDir;
-        if (morphT >= 1) { morphT = 1; holding = true; }
-        if (morphT <= 0) { morphT = 0; holding = true; }
-      }
 
-      const eased = easeInOut(morphT);
-      const pts3D = lerpPoints(spherePts, cubePts, eased);
+        // 4. Soft boundary push — pushes back from edges gently
+        const EDGE = 80;
+        if (p.x < EDGE)     p.vx += (EDGE - p.x) * 0.003;
+        if (p.x > W - EDGE) p.vx -= (p.x - (W - EDGE)) * 0.003;
+        if (p.y < EDGE)     p.vy += (EDGE - p.y) * 0.003;
+        if (p.y > H - EDGE) p.vy -= (p.y - (H - EDGE)) * 0.003;
 
-      // ── Rotate all points ─────────────────────────────────────────
-      rotX += ROT_SPEED_X;
-      rotY += ROT_SPEED_Y;
+        // 5. Move
+        p.x += p.vx;
+        p.y += p.vy;
 
-      const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
-      const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+        // 6. Store trail (last 12 positions)
+        p.trail.push({ x: p.x, y: p.y });
+        if (p.trail.length > 12) p.trail.shift();
 
-      const rotated = pts3D.map(({ x, y, z }) => {
-        // Rotate around Y axis
-        const x1 = x * cosY - z * sinY;
-        const z1 = x * sinY + z * cosY;
-        // Rotate around X axis
-        const y2 = y * cosX - z1 * sinX;
-        const z2 = y * sinX + z1 * cosX;
-        return { x: x1, y: y2, z: z2 };
+        // 7. Pulse phase
+        p.pulsePhase += p.pulseSpeed;
       });
 
-      const FOV = 350;
+      // ── Draw trails ────────────────────────────────────────────────
+      particles.forEach((p) => {
+        const { r, g, b } = p.col;
+        for (let t = 1; t < p.trail.length; t++) {
+          const alpha = (t / p.trail.length) * 0.18;
+          ctx.beginPath();
+          ctx.moveTo(p.trail[t - 1].x, p.trail[t - 1].y);
+          ctx.lineTo(p.trail[t].x, p.trail[t].y);
+          ctx.strokeStyle = `rgba(${r},${g},${b},${alpha})`;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+      });
 
-      // Project to 2D
-      const projected = rotated.map(({ x, y, z }) =>
-        project(x, y, z, centerX, centerY, FOV)
-      );
-
-      // ── Draw connecting lines between nearby points ───────────────
-      for (let i = 0; i < projected.length; i++) {
-        for (let j = i + 1; j < projected.length; j++) {
-          const pi = projected[i];
-          const pj = projected[j];
-          const dx = pi.sx - pj.sx;
-          const dy = pi.sy - pj.sy;
+      // ── Draw connecting lines ──────────────────────────────────────
+      for (let i = 0; i < particles.length; i++) {
+        for (let j = i + 1; j < particles.length; j++) {
+          const a = particles[i];
+          const b = particles[j];
+          const dx = a.x - b.x;
+          const dy = a.y - b.y;
           const dist = Math.sqrt(dx * dx + dy * dy);
-
-          if (dist < CONNECTION_DIST) {
-            const alpha = (1 - dist / CONNECTION_DIST) * 0.35;
-            // Colour shifts yellow→green as morphT goes 0→1
-            const r = Math.round(248 - eased * 236);   // 248→12
-            const g = Math.round(201 + eased * (131 - 201) * -1); // stay greenish
-            const gv = Math.round(100 + eased * 131);
+          if (dist < LINK_DIST) {
+            const alpha = (1 - dist / LINK_DIST) * 0.22;
+            // blend the two particle colours for the line
+            const r = Math.round((a.col.r + b.col.r) / 2);
+            const g = Math.round((a.col.g + b.col.g) / 2);
+            const bv= Math.round((a.col.b + b.col.b) / 2);
             ctx.beginPath();
-            ctx.moveTo(pi.sx, pi.sy);
-            ctx.lineTo(pj.sx, pj.sy);
-            ctx.strokeStyle = `rgba(${r},${gv},2,${alpha})`;
-            ctx.lineWidth = 0.6;
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            ctx.strokeStyle = `rgba(${r},${g},${bv},${alpha})`;
+            ctx.lineWidth = 0.8;
             ctx.stroke();
           }
         }
       }
 
-      // ── Draw dots ─────────────────────────────────────────────────
-      projected.forEach(({ sx, sy, scale }) => {
-        const dotR  = Math.max(0.8, 2.2 * scale);
-        const glowR = dotR * 5;
+      // ── Draw each particle (glowing ring) ─────────────────────────
+      particles.forEach((p) => {
+        const { r, g, b } = p.col;
+        const pulse = 0.7 + 0.3 * Math.sin(p.pulsePhase);
+        const sz    = p.size * pulse;
 
-        // Glow halo
-        const glow = ctx.createRadialGradient(sx, sy, 0, sx, sy, glowR);
-        // Colour shifts from yellow (sphere) to green (cube)
-        const yr = Math.round(248 * (1 - eased) + 12  * eased);
-        const yg = Math.round(201 * (1 - eased) + 131 * eased);
-        glow.addColorStop(0,   `rgba(${yr},${yg},2,${0.6 * scale})`);
-        glow.addColorStop(0.4, `rgba(${yr},${yg},2,${0.15 * scale})`);
-        glow.addColorStop(1,   "rgba(0,0,0,0)");
-
+        // Outer soft glow (large radial gradient)
+        const glowSize = sz * 5;
+        const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, glowSize);
+        glow.addColorStop(0,   `rgba(${r},${g},${b},${0.35 * pulse})`);
+        glow.addColorStop(0.3, `rgba(${r},${g},${b},${0.12 * pulse})`);
+        glow.addColorStop(1,   `rgba(${r},${g},${b},0)`);
         ctx.beginPath();
-        ctx.arc(sx, sy, glowR, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, glowSize, 0, Math.PI * 2);
         ctx.fillStyle = glow;
         ctx.fill();
 
-        // Core dot
+        // Inner glow ring
         ctx.beginPath();
-        ctx.arc(sx, sy, dotR, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(${yr},${yg},2,${0.9 * scale})`;
+        ctx.arc(p.x, p.y, sz * 1.6, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(${r},${g},${b},${0.2 * pulse})`;
+        ctx.lineWidth = sz * 0.8;
+        ctx.stroke();
+
+        // The main hollow RING — Antigravity's signature dot style
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, sz, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(${r},${g},${b},${0.9 * pulse})`;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Bright centre fill dot
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, sz * 0.3, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255,255,255,${0.7 * pulse})`;
         ctx.fill();
       });
 
@@ -900,9 +1431,11 @@ function ParticleBackground() {
     };
 
     animId = requestAnimationFrame(draw);
+
     return () => {
       cancelAnimationFrame(animId);
       window.removeEventListener("resize", resize);
+      window.removeEventListener("mousemove", onMouse);
     };
   }, []);
 
@@ -910,11 +1443,13 @@ function ParticleBackground() {
     <canvas
       ref={canvasRef}
       style={{
-        position: "fixed",
-        top: 0, left: 0,
-        width: "100%", height: "100%",
+        position : "fixed",
+        top      : 0,
+        left     : 0,
+        width    : "100%",
+        height   : "100%",
         pointerEvents: "none",
-        zIndex: 0,
+        zIndex   : 0,
       }}
     />
   );

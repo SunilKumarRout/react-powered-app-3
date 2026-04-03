@@ -18,7 +18,7 @@ function Section({ number, title, children }) {
 function App() {
   return (
     <div className="app">
-      {/* <ParticleBackground/> */}
+      <ParticleBackground/>
       <Header />
       <main className="main-content">
 
